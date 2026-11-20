@@ -28,3 +28,10 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project architecture
+- Use TanStack content routes with shared TrafficApp map UI; contextual route planning stays in the map panel to retain route state.
+- Dynamically import Leaflet only behind ClientOnly; keep navigation data in browser-safe modules so SSR never evaluates Leaflet.
+- Initialize Firebase lazily in browser effects and actions from VITE_FIREBASE_* configuration; never use simulated authentication or local persistence for shared community data.
+- Store private preferences, saved places, and recent searches under owner-scoped Firestore profiles; public reports use immutable entries and per-user confirmation documents to prevent duplicate confirmations.
+- Fetch public geocoding on explicit search submission and use OSRM for actual driving routes; do not portray its durations as live-traffic estimates.

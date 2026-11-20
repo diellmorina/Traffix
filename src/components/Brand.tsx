@@ -1,0 +1,3 @@
+export function Brand() {
+  return <span className="brand"><svg className="brand-mark" viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M25 5C13 5 5 12 5 23c0 10 7 17 17 17h5l8 4v-9c5-3 8-7 8-13C43 12 35 5 25 5Z" fill="currentColor"/><path d="m14 23 9-9 11 4-9 11-2-8-9 2Z" fill="var(--primary-foreground)"/><circle cx="16" cy="40" r="4" fill="currentColor"/><circle cx="31" cy="40" r="4" fill="currentColor"/></svg>TRAFFIX<span className="sr-only">Traffic and navigation</span></span>;
+}
