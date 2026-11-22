@@ -22,6 +22,7 @@ export function AccountPanel({ mode,onPick,preferences,onPreferences }: { mode:s
     const db = requireFirebase().db;
     if(mode==='saved'||mode==='recent') return onSnapshot(collection(db,'profiles',user.uid,mode==='saved'?'savedPlaces':'recentSearches'), snapshot=>setPlaces(snapshot.docs.map(row=>({...row.data(),id:row.id}) as Place&{id:string})),()=>toast.error('Could not load your places.'));
     if(mode==='profile') return onSnapshot(query(collection(db,'reports'),where('userId','==',user.uid)),snapshot=>setHistory(snapshot.docs.map(row=>({id:row.id,category:row.data()['category'] as string,placeName:row.data()['placeName'] as string}))),()=>toast.error('Could not load report history.'));
+    return undefined;
   },[user,mode]);
   async function saveProfile() {
     if(!user)return;
