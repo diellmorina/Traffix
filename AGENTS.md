@@ -32,6 +32,6 @@ use the editor.
 ## Project architecture
 - Use TanStack content routes with shared TrafficApp map UI; contextual route planning stays in the map panel to retain route state.
 - Dynamically import Leaflet only behind ClientOnly; keep navigation data in browser-safe modules so SSR never evaluates Leaflet.
-- Initialize Firebase lazily in browser effects and actions from VITE_FIREBASE_* configuration; never use simulated authentication or local persistence for shared community data.
-- Store private preferences, saved places, and recent searches under owner-scoped Firestore profiles; public reports use immutable entries and per-user confirmation documents to prevent duplicate confirmations.
+- Use Lovable Cloud (generated supabase client) for auth and data; Google sign-in goes through the lovable broker.
+- Private profiles, saved_places and recent_searches are owner-scoped by RLS; public reports are immutable with a per-user confirmations table (composite key prevents duplicates) and realtime refresh.
 - Fetch public geocoding on explicit search submission and use OSRM for actual driving routes; do not portray its durations as live-traffic estimates.

@@ -1,17 +1,16 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { onAuthStateChanged, signOut, type User } from 'firebase/auth';
-import { getFirebase, requireFirebase } from '@/lib/firebase';
-const AuthContext = createContext<{ user:User|null; ready:boolean; connected:boolean; logout:()=>Promise<void> }>({ user:null, ready:false, connected:false, logout:async()=>{} });
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '@/integrations/supabase/client';
+const AuthContext = createContext<{ user:User|null; ready:boolean; connected:boolean; logout:()=>Promise<void> }>({ user:null, ready:false, connected:true, logout:async()=>{} });
 export function AuthProvider({ children }: { children:ReactNode }) {
   const [user,setUser] = useState<User|null>(null);
   const [ready,setReady] = useState(false);
-  const [connected,setConnected] = useState(false);
   useEffect(() => {
-    const services = getFirebase();
-    if (!services) { setReady(true); return; }
-    setConnected(true);
-    return onAuthStateChanged(services.auth, next => { setUser(next); setReady(true); });
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user ?? null); setReady(true); });
+    void supabase.auth.getUser().then(({ data:d }) => { setUser(d.user ?? null); setReady(true); });
+    return () => data.subscription.unsubscribe();
   },[]);
-  return <AuthContext.Provider value={{ user, ready, connected, logout:async()=>signOut(requireFirebase().auth) }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, ready, connected:true, logout:async()=>{ const { error } = await supabase.auth.signOut(); if (error) throw error; } }}>{children}</AuthContext.Provider>;
 }
 export const useAuth = () => useContext(AuthContext);
+export function displayNameOf(user:User|null) { const m = user?.user_metadata ?? {}; return (m['full_name'] ?? m['name'] ?? '') as string; }
