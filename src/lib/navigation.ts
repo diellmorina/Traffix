@@ -1,5 +1,5 @@
 export type Place = { name: string; detail: string; lat: number; lon: number; kind?: string };
-export type RouteStep = { distance: number; name: string; maneuver: { type: string; modifier?: string } };
+export type RouteStep = { distance: number; name: string; maneuver: { type: string; modifier?: string; location?: [number, number] } };
 export type DrivingRoute = { distance: number; duration: number; geometry: { coordinates: [number, number][] }; legs: { steps: RouteStep[] }[] };
 export const originPlace: Place = { name: 'Flatiron Building', detail: '175 5th Avenue, New York', lat: 40.7411, lon: -73.9897 };
 export const destinations: Place[] = [

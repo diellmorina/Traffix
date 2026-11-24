@@ -207,6 +207,9 @@
 .zoom-controls { display:grid; background:var(--background); border-radius:8px; box-shadow:var(--shadow-float); }
 .zoom-controls .map-control { box-shadow:none; }
 .report-button { position:absolute; right:25px; bottom:38px; z-index:10; height:49px; padding:0 20px; background:var(--warning); color:var(--foreground); border-radius:25px; box-shadow:var(--shadow-float); font-weight:750; }
+.drive-banner { position:absolute; top:80px; left:50%; transform:translateX(-50%); z-index:15; width:min(520px,calc(100% - 32px)); display:flex; align-items:center; gap:12px; padding:14px 16px; border-radius:18px; background:var(--primary); color:var(--primary-foreground); box-shadow:var(--shadow-float); }
+.install-button { position:absolute; right:25px; bottom:98px; z-index:10; height:40px; border-radius:22px; box-shadow:var(--shadow-float); font-size:12px; }
+@media(max-width:700px){ .drive-banner { top:70px; } .install-button { right:16px; bottom:142px; } .map-controls { bottom:196px !important; } }
 .report-button:hover { background:color-mix(in oklch,var(--warning) 85%,var(--background)); }
 .map-bottom-label { position:absolute; bottom:38px; left:25px; z-index:10; display:flex; align-items:center; gap:10px; background:var(--background); padding:12px 17px; border-radius:8px; box-shadow:var(--shadow-float); font-size:11px; }
 .map-pin { width:36px; height:36px; border:3px solid var(--background); border-radius:50%; color:var(--primary-foreground); background:var(--primary); display:grid; place-items:center; box-shadow:var(--shadow-float); font-size:16px; }
