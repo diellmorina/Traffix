@@ -15,17 +15,37 @@ export function stepLabel(step: RouteStep) {
   if (step.maneuver.type === 'depart') return `Head ${step.maneuver.modifier || 'straight'} on ${road}`;
   return `${step.maneuver.type === 'turn' ? 'Turn' : 'Continue'} ${step.maneuver.modifier || 'straight'} onto ${road}`;
 }
-export async function searchPlaces(query: string): Promise<Place[]> {
-  if (query.trim().length < 3) return [];
-  const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`);
-  if (!response.ok) throw new Error('Location search is unavailable. Please try again shortly.');
-  const rows = await response.json() as { display_name: string; lat: string; lon: string }[];
+type PhotonFeature = { properties: { name?: string; street?: string; housenumber?: string; city?: string; district?: string; country?: string; osm_value?: string }; geometry: { coordinates: [number, number] } };
+async function photon(query: string): Promise<Place[]> {
+  const r = await fetch(`https://photon.komoot.io/api/?limit=8&q=${encodeURIComponent(query)}`);
+  if (!r.ok) return [];
+  const data = await r.json() as { features: PhotonFeature[] };
+  return data.features.map(f => { const p = f.properties; const [lon, lat] = f.geometry.coordinates;
+    const detail = [p.street && `${p.street}${p.housenumber ? ' ' + p.housenumber : ''}`, p.district, p.city, p.country].filter(Boolean).join(', ');
+    return { name: p.name || p.street || p.city || 'Place', detail, lat, lon, ...(p.osm_value ? { kind: p.osm_value } : {}) }; });
+}
+async function nominatim(query: string): Promise<Place[]> {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(query)}`);
+  if (!r.ok) return [];
+  const rows = await r.json() as { display_name: string; lat: string; lon: string }[];
   return rows.map(row => ({ name: row.display_name.split(',')[0] || row.display_name, detail: row.display_name, lat: Number(row.lat), lon: Number(row.lon) }));
 }
-export async function getDrivingRoutes(start: Place, end: Place): Promise<DrivingRoute[]> {
-  const response = await fetch(`https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`);
-  if (!response.ok) throw new Error('Route planning is unavailable. Please try again.');
-  const data = await response.json() as { code: string; routes?: DrivingRoute[] };
-  if (data.code !== 'Ok' || !data.routes?.length) throw new Error('No driving route found between these places.');
-  return data.routes;
+const norm = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+/** Rank places by how many query words appear in their name/detail. */
+export function rankPlaces(query: string, places: Place[]): Place[] {
+  const words = norm(query).split(/\s+/).filter(w => w.length > 1);
+  const seen = new Set<string>();
+  return places.filter(p => { const k = `${p.lat.toFixed(4)}_${p.lon.toFixed(4)}`; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map((p, i) => { const text = norm(`${p.name} ${p.detail}`); return { p, i, score: words.filter(w => text.includes(w)).length }; })
+    .sort((a, b) => b.score - a.score || a.i - b.i).map(x => x.p);
+}
+export async function searchPlaces(query: string): Promise<Place[]> {
+  const q = query.trim();
+  if (q.length < 3) return [];
+  const settled = await Promise.allSettled([photon(q), nominatim(q)]);
+  let all = settled.flatMap(s => s.status === 'fulfilled' ? s.value : []);
+  if (settled.every(s => s.status === 'rejected')) throw new Error('Location search is unavailable. Please try again shortly.');
+  const words = q.split(/\s+/);
+  if (all.length === 0 && words.length > 1) all = await nominatim(words.slice(0, -1).join(' ')).catch(() => []);
+  return rankPlaces(q, all).slice(0, 8);
 }
