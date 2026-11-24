@@ -4,7 +4,7 @@ import { Gauge } from 'lucide-react';
 import type { TrafficReport } from '@/lib/reports';
 import { distanceMeters } from '@/lib/speed';
 
-const ALERT_CATEGORIES = new Set(['Police', 'Camera', 'Speed camera']);
+const ALERT_CATEGORIES = new Set(["Police", "Speed camera"]);
 
 export function SpeedPanel({ reports, metric, active }: { reports: TrafficReport[]; metric: boolean; active: boolean }) {
   const [speed, setSpeed] = useState<number | null>(null);
