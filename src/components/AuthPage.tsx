@@ -5,6 +5,7 @@ import { Button } from './ui/button';
 import { Brand } from './Brand';
 import { supabase } from '@/integrations/supabase/client';
 import { lovable } from '@/integrations/lovable/index';
+import { externalGoogleOAuthUrl } from '@/integrations/lovable/externalOAuth';
 export function AuthPage({ mode }: { mode:'login'|'signup'|'forgot'|'reset' }) {
   const navigate = useNavigate();
   const [name,setName] = useState(''); const [email,setEmail] = useState('');
@@ -14,6 +15,11 @@ export function AuthPage({ mode }: { mode:'login'|'signup'|'forgot'|'reset' }) {
   const titles = { login:'Welcome back.',signup:'Your next adventure starts here.',forgot:'Forgot your password?',reset:'A fresh start.' };
   async function google() {
     setBusy(true);setError('');
+    const externalOAuthUrl = externalGoogleOAuthUrl(window.location.hostname, window.location.origin);
+    if (externalOAuthUrl) {
+      window.location.assign(externalOAuthUrl);
+      return;
+    }
     const result = await lovable.auth.signInWithOAuth('google',{ redirect_uri:window.location.origin });
     if (result.error) { setError(result.error.message || 'Google sign-in could not be completed.'); setBusy(false); return; }
     if (result.redirected) return;

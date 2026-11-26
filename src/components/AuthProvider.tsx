@@ -6,9 +6,19 @@ export function AuthProvider({ children }: { children:ReactNode }) {
   const [user,setUser] = useState<User|null>(null);
   const [ready,setReady] = useState(false);
   useEffect(() => {
+    let active = true;
     const { data } = supabase.auth.onAuthStateChange((_event, session) => { setUser(session?.user ?? null); setReady(true); });
-    void supabase.auth.getUser().then(({ data:d }) => { setUser(d.user ?? null); setReady(true); });
-    return () => data.subscription.unsubscribe();
+    void supabase.auth.getSession().then(({ data:d, error }) => {
+      if (!active) return;
+      if (error) console.error('[Auth] Failed to restore the session.', error);
+      else setUser(d.session?.user ?? null);
+      setReady(true);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      console.error('[Auth] Failed to restore the session.', error);
+      setReady(true);
+    });
+    return () => { active = false; data.subscription.unsubscribe(); };
   },[]);
   return <AuthContext.Provider value={{ user, ready, connected:true, logout:async()=>{ const { error } = await supabase.auth.signOut(); if (error) throw error; } }}>{children}</AuthContext.Provider>;
 }

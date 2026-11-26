@@ -1,6 +1,15 @@
 export type Place = { name: string; detail: string; lat: number; lon: number; kind?: string };
 export type RouteStep = { distance: number; name: string; maneuver: { type: string; modifier?: string; location?: [number, number] } };
 export type DrivingRoute = { distance: number; duration: number; geometry: { coordinates: [number, number][] }; legs: { steps: RouteStep[] }[] };
+export async function getDrivingRoutes(start: Place, end: Place): Promise<DrivingRoute[]> {
+  const response = await fetch(
+    `https://router.project-osrm.org/route/v1/driving/${start.lon},${start.lat};${end.lon},${end.lat}?overview=full&geometries=geojson&steps=true&alternatives=true`,
+  );
+  if (!response.ok) throw new Error('Route planning is unavailable. Please try again.');
+  const data = (await response.json()) as { code: string; routes?: DrivingRoute[] };
+  if (data.code !== 'Ok' || !data.routes?.length) throw new Error('No driving route found between these places.');
+  return data.routes;
+}
 export const originPlace: Place = { name: 'Flatiron Building', detail: '175 5th Avenue, New York', lat: 40.7411, lon: -73.9897 };
 export const destinations: Place[] = [
   { name: 'Brooklyn Bridge', detail: 'Landmark · Lower Manhattan', lat: 40.7061, lon: -73.9969, kind: 'landmark' },
