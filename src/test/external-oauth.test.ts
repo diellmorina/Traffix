@@ -11,10 +11,21 @@ describe("external Google OAuth", () => {
     expect(redirectUrl).not.toBeNull();
     const url = new URL(redirectUrl!);
     expect(url.origin + url.pathname).toBe(
-      "https://pixel-perfect-promise-0056.lovable.app/~oauth/initiate",
+      "https://traffix-eight.vercel.app/~oauth/initiate",
     );
     expect(url.searchParams.get("provider")).toBe("google");
     expect(url.searchParams.get("redirect_uri")).toBe("https://traffix-eight.vercel.app");
+  });
+
+  it("uses the published broker directly on other external hosts", () => {
+    const redirectUrl = externalGoogleOAuthUrl(
+      "traffic.example.com",
+      "https://traffic.example.com",
+    );
+
+    expect(new URL(redirectUrl!).origin).toBe(
+      "https://pixel-perfect-promise-0056.lovable.app",
+    );
   });
 
   it("keeps Lovable and local hosts on the existing OAuth integration", () => {

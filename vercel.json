@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/~oauth/:path*",
+      "destination": "https://pixel-perfect-promise-0056.lovable.app/~oauth/:path*"
+    }
+  ]
+}

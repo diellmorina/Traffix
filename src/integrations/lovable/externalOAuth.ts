@@ -17,10 +17,17 @@ function isLovableHost(hostname: string): boolean {
   );
 }
 
+function isVercelHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "vercel.app" || host.endsWith(".vercel.app");
+}
+
 export function externalGoogleOAuthUrl(hostname: string, origin: string): string | null {
   if (isLovableHost(hostname)) return null;
 
-  const url = new URL(OAUTH_INITIATE_URL);
+  const url = isVercelHost(hostname)
+    ? new URL("/~oauth/initiate", origin)
+    : new URL(OAUTH_INITIATE_URL);
   url.searchParams.set("provider", "google");
   url.searchParams.set("redirect_uri", origin);
   return url.toString();
