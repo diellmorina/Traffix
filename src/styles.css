@@ -215,7 +215,7 @@
 .map-pin { width:36px; height:36px; border:3px solid var(--background); border-radius:50%; color:var(--primary-foreground); background:var(--primary); display:grid; place-items:center; box-shadow:var(--shadow-float); font-size:16px; }
 .map-pin.park { background:var(--success); }
 .map-pin.landmark { background:var(--warning); color:var(--foreground); }
-.user-pin { width:18px; height:18px; border:3px solid var(--background); background:var(--primary); border-radius:50%; box-shadow:0 0 0 8px color-mix(in oklch,var(--primary) 15%,transparent); }
+.user-pin { width:18px; height:18px; border:3px solid var(--background); background:#2563eb; border-radius:50%; box-shadow:0 0 0 8px rgba(37,99,235,.15); }
 .route-card { padding:14px; margin:10px 0; border:1px solid var(--border); border-radius:8px; }
 .route-card.active { background:var(--secondary); border-color:var(--primary); }
 .search-result { display:flex; width:100%; height:auto; min-height:55px; text-align:left; justify-content:flex-start; white-space:normal; font-size:12px; border-bottom:1px solid var(--border); }

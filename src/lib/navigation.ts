@@ -10,12 +10,6 @@ export async function getDrivingRoutes(start: Place, end: Place): Promise<Drivin
   if (data.code !== 'Ok' || !data.routes?.length) throw new Error('No driving route found between these places.');
   return data.routes;
 }
-export const originPlace: Place = { name: 'Flatiron Building', detail: '175 5th Avenue, New York', lat: 40.7411, lon: -73.9897 };
-export const destinations: Place[] = [
-  { name: 'Brooklyn Bridge', detail: 'Landmark · Lower Manhattan', lat: 40.7061, lon: -73.9969, kind: 'landmark' },
-  { name: 'Central Park', detail: 'Park · Upper Manhattan', lat: 40.7681, lon: -73.9819, kind: 'park' },
-  { name: 'Chelsea Market', detail: 'Food & shopping · Chelsea', lat: 40.7424, lon: -74.0061, kind: 'landmark' },
-];
 export function formatDistance(meters: number, metric = false) { return metric ? `${(meters / 1000).toFixed(1)} km` : `${(meters / 1609.344).toFixed(1)} mi`; }
 export function formatDuration(seconds: number) { return `${Math.max(1, Math.round(seconds / 60))} min`; }
 export function stepLabel(step: RouteStep) {
