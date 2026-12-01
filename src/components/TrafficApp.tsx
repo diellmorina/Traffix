@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ClientOnly, Link } from '@tanstack/react-router';
 import { ArrowDownUp, ArrowRight, ArrowUpRight, Bookmark, CarFront, Check, ChevronRight, Clock3, Construction, Flag, Globe2, HelpCircle, Home, Layers, LocateFixed, Map, MapPin, Menu, Minus, Navigation, Pause, Pencil, Play, Plus, Search, Settings2, Shield, TrafficCone, TriangleAlert, UserRound, X, Camera, Building2, Download, ThumbsUp, CircleCheck, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -95,7 +95,8 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
     return undefined;
   },[user]);
   useEffect(()=>{
-    if(!user){setSavedHome(null);setSavedWork(null);setSavedPlacesLoaded(true);return;}
+    setSavedHome(null);setSavedWork(null);
+    if(!user){setSavedPlacesLoaded(true);return;}
     let active=true;
     setSavedPlacesLoaded(false);
     void supabase.from('saved_places').select('id,name,detail,lat,lon').eq('user_id',user.id).in('name',['Home','Work']).order('created_at',{ascending:false}).then(({data,error})=>{
@@ -124,8 +125,9 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   const activeReports=reports.filter(r=>r.expiresAt>now);
   const displayReports=demoMode?[...activeReports,...DEMO_REPORTS]:activeReports;
   const route=routes[selectedRoute]||null;
-  const driveSteps=route?route.legs.flatMap(leg=>leg.steps):[];
+  const driveSteps=useMemo(()=>route?route.legs.flatMap(leg=>leg.steps):[],[route]);
   const currentStep=driveStep!==null?driveSteps[driveStep]:undefined;
+  const hasActiveDrive=driveStep!==null;
   const announced=useRef(new Set<string>());
   const speak=useCallback((text:string)=>{try{if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}catch{/* voice unavailable */}},[]);
   useEffect(()=>{
@@ -133,14 +135,14 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
     const loc=currentStep.maneuver.location;
     if(loc)setCommand({action:'focus',place:{name:stepLabel(currentStep),detail:'',lat:loc[1],lon:loc[0]},id:Date.now()});
     if(driveStep===0&&!announced.current.has('start')){announced.current.add('start');speak(stepLabel(currentStep));}
-  },[driveStep,route]);
+  },[driveStep,currentStep,route,speak]);
   function startDemo() {
     enableHazardAudio();
     demoProgress.current=0;
     demoStep.current=0;
     demoAnnounced.current.clear();
     setDemoPaused(false);
-    setDemoLocation({name:'Demo vehicle',detail:'Simulated presentation drive',...DEMO_START});
+    setDemoLocation({...DEMO_START,name:'Demo vehicle',detail:'Simulated presentation drive'});
     setStart(DEMO_START);
     setStartText(DEMO_START.name);
     setEnd(DEMO_DESTINATION);
@@ -167,7 +169,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
     setSidebarOpen(false);
   }
   useEffect(()=>{
-    if(driveStep===null){announced.current.clear();return;}
+    if(!hasActiveDrive){announced.current.clear();return;}
     if(demoMode)return;
     if(!('geolocation' in navigator)){toast.error('GPS is not available on this device.');return;}
     let active=true, pending=false, offRouteFixes=0;
@@ -205,7 +207,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
         if(d<200&&!announced.current.has(key)){announced.current.add(key);speak(`In ${Math.round(d/10)*10} meters, ${stepLabel(next)}`);}
     },()=>toast.error('Allow location access so TRAFFIX can guide you.'),{enableHighAccuracy:true,maximumAge:1000});
     return()=>{active=false;navigator.geolocation.clearWatch(id);setRerouting(false);};
-  },[driveStep===null,route,end,speak,demoMode]);
+  },[hasActiveDrive,route,end,speak,demoMode,driveSteps]);
   useEffect(()=>{
     if(!demoMode||demoPaused)return;
     const coordinates=DEMO_ROUTE.geometry.coordinates;
@@ -295,11 +297,12 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
     const detail=[place.name!==label?place.name:'',place.detail].filter(Boolean).join(', ');
     try{
       let id=saved?.id;
+      let duplicateCleanupFailed=false;
       if(saved){
         const {error}=await supabase.from('saved_places').update({name:label,detail,lat:place.lat,lon:place.lon}).eq('id',saved.id).eq('user_id',user.id);
         if(error)throw error;
         const {error:duplicateError}=await supabase.from('saved_places').delete().eq('user_id',user.id).eq('name',label).neq('id',saved.id);
-        if(duplicateError)throw duplicateError;
+        duplicateCleanupFailed=!!duplicateError;
       }else{
         const {data,error}=await supabase.from('saved_places').insert({user_id:user.id,name:label,detail,lat:place.lat,lon:place.lon}).select('id').single();
         if(error)throw error;
@@ -309,13 +312,14 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
       const updated={id,name:label,detail,lat:place.lat,lon:place.lon};
       if(label==='Home')setSavedHome(updated);else setSavedWork(updated);
       setShortcutResults(null);setShortcutQuery('');setShortcutTarget(null);setShortcutDialogOpen(false);
-      toast.success(`${label} location saved.`);
+      if(duplicateCleanupFailed)toast.error(`${label} was updated, but duplicate saved-place entries could not be removed.`);
+      else toast.success(`${label} location saved.`);
     }catch(error){toast.error(error instanceof Error?error.message:`Could not save your ${label.toLowerCase()} location.`);}
   }
   function startShortcut(label:'Home'|'Work') {
+    if(!user){setDialog('signin');return;}
     const saved=label==='Home'?savedHome:savedWork;
     if(saved){void planToPlace(saved);return;}
-    if(!user){setDialog('signin');return;}
     if(end){void storeShortcut(label,end);return;}
     setShortcutTarget(label);setShortcutQuery('');setShortcutResults(null);setShortcutDialogOpen(true);
   }
@@ -380,6 +384,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   return <div className="traffix-shell"><header className="app-header"><Link to="/" aria-label="TRAFFIX home"><Brand/></Link><nav className="header-links flex gap-8 text-xs font-semibold"><Link to="/" className={isDrive?'text-primary':'text-muted-foreground'}>Live map</Link><Link to="/reports" className={mode==='reports'?'text-primary':'text-muted-foreground'}>Community</Link><Link to="/saved" className={mode==='saved'?'text-primary':'text-muted-foreground'}>Saved places</Link></nav><div className="flex items-center gap-3"><Button variant="ghost" size="icon" asChild title="Settings"><Link to="/settings" aria-label="Settings"><Settings2/></Link></Button><Button className="header-signin" variant="outline" asChild><Link to={user?'/profile':'/login'}><UserRound/>{user?(user.user_metadata?.['full_name'] as string|undefined)?.split(' ')[0]||'My account':'Sign in'}</Link></Button></div></header>
   <div className="app-body"><aside className={`drive-sidebar ${sidebarOpen?'':'mobile-hidden'}`}><div className="nav-tabs"><Button asChild variant="ghost" className="nav-tab" data-active={isDrive}><Link to="/navigation"><CarFront/>Drive</Link></Button><Button asChild variant="ghost" className="nav-tab" data-active={mode==='saved'}><Link to="/saved"><Bookmark/>Saved</Link></Button><Button asChild variant="ghost" className="nav-tab" data-active={mode==='recent'}><Link to="/recent"><Clock3/>Recent</Link></Button><Button onClick={()=>setSidebarOpen(false)} variant="ghost" size="icon" className="md:hidden" aria-label="Close panel"><X/></Button></div>
   <div className="sidebar-content">{isDrive?<><p className="eyebrow">Good roads ahead</p><h1 className="panel-title">Where are we<br/>headed?</h1><p className="text-muted-foreground text-xs mt-3">Your next great drive starts here.</p><div className="demo-controls">{demoMode?<><p className="demo-status"><span className="demo-live-dot"/>{demoPaused?'Demo paused':'Demo drive active'} · sample hazards enabled</p><Button variant="outline" className="full-action" onClick={()=>setDemoPaused(!demoPaused)}>{demoPaused?<Play/>:<Pause/>}{demoPaused?'Resume Demo':'Pause Demo'}</Button><Button variant="ghost" className="full-action demo-stop" onClick={stopDemo}><X/>Stop Demo</Button></>:<Button variant="outline" className="full-action demo-start" onClick={startDemo}><Play/>Demo Pitch Drive</Button>}</div><form onSubmit={plan}><div className="route-inputs"><label className="location-field"><span className="field-symbol"/><input aria-label="Starting location" disabled={demoMode} value={startText} onChange={e=>{setStart(null);startManuallyEdited.current=true;updateStartText(e.target.value);}} onKeyDown={e=>{if(e.key==='Enter'&&startText!==start?.name){e.preventDefault();void search(startText,'start');}}} placeholder="Search starting point or use current location"/><Button type="button" size="icon" variant="ghost" aria-label="Use my current location" title="Use my current location" disabled={demoMode} onClick={()=>control('locate')}><LocateFixed className="text-muted-foreground"/></Button></label><label className="location-field"><span className="field-symbol destination"/><input aria-label="Destination" placeholder="Where do you want to go?" disabled={demoMode} value={endText} onChange={e=>setEndText(e.target.value)}/><Button type="button" variant="ghost" size="icon" title="Swap locations" aria-label="Swap locations" disabled={demoMode||!end||!start} onClick={()=>{if(!end||!start)return;const previousStart=start;setStart(end);startManuallyEdited.current=true;updateStartText(end.name);setEnd(previousStart);setEndText(previousStart.name);setRoutes([]);}}><ArrowDownUp className="text-muted-foreground"/></Button></label></div><Button type="submit" className="full-action" disabled={demoMode||busy||endText.trim().length<3}>{busy?'Finding your way…':'Get directions'}<ArrowRight/></Button></form>
+  {route&&<div className="place-shortcuts">{placeShortcut('Home')}{placeShortcut('Work')}</div>}
   {searchBusy&&<p className="mt-5 text-xs text-muted-foreground">Searching places…</p>}
   {results!==null?<section className="mt-6"><div className="flex justify-between items-center"><p className="eyebrow">Search results</p><Button variant="ghost" size="icon" aria-label="Close search results" onClick={()=>setResults(null)}><X/></Button></div>{results.length?results.map(place=><Button key={`${place.lat}_${place.lon}`} variant="ghost" className="search-result" onClick={()=>pick(place)}><MapPin className="text-primary"/><span><strong>{place.name}</strong><span className="block text-muted-foreground text-[10px] mt-1">{place.detail}</span></span><ChevronRight className="ml-auto shrink-0"/></Button>):<p className="text-xs text-muted-foreground mt-4">No places found. Try a different address.</p>}</section>:route?<section className="mt-6"><div className="flex justify-between items-center"><p className="eyebrow">{navigating?'Turn-by-turn directions':'Suggested routes'}</p><Button variant="ghost" size="icon" title="Save destination" aria-label="Save destination" onClick={()=>end&&void save(end)}><Bookmark/></Button></div>{routes.map((r,index)=><Button variant="ghost" key={index} disabled={demoMode} className={`route-card w-full h-auto justify-between ${index===selectedRoute?'active':''}`} onClick={()=>{setSelectedRoute(index);setNavigating(false);setDriveStep(null);}}><span className="text-left"><strong className="text-lg">{formatDuration(r.duration)}</strong><span className="block text-[10px] text-muted-foreground mt-1">{index===0?'Recommended route':'Alternative route'} · {formatDistance(r.distance,preferences.metric)}</span></span>{index===selectedRoute?<CircleCheck className="text-primary"/>:<ChevronRight/>}</Button>)}<p className="text-[10px] text-muted-foreground leading-relaxed mb-3">Travel time is an estimate and does not include live road traffic.</p><Button className="full-action" disabled={demoMode} onClick={toggleDrive}><CarFront/>{demoMode?'Demo drive active':driveStep===null?'Start drive':'End drive'}</Button><Button variant="outline" className="full-action" onClick={()=>setNavigating(!navigating)}><Navigation/>{navigating?'Hide directions':'View directions'}</Button>{navigating&&route.legs.flatMap(leg=>leg.steps).map((step,index)=><div className="step-item" key={index}><ArrowUpRight className="size-4 shrink-0 text-primary"/><span>{stepLabel(step)}<small className="block text-muted-foreground mt-1">{formatDistance(step.distance,preferences.metric)}</small></span></div>)}</section>:<><div className="place-shortcuts">{placeShortcut('Home')}{placeShortcut('Work')}</div><div className="empty-state"><MapPin/><h2>Explore nearby</h2><p>Search for a place or select a point on the map.</p></div><div className="community-note"><span className="community-note-icon"><Shield size={23}/></span><div><h2 className="font-bold text-xs">Better together.</h2><p className="text-[10px] leading-relaxed text-muted-foreground mt-1.5">A heads-up from one driver.<br/>A smoother road for everyone.</p><Button asChild variant="link" className="h-auto p-0 mt-2 text-[10px]"><Link to="/reports">Meet your community<ArrowRight/></Link></Button></div></div></>}
   </>:mode==='reports'?<><p className="eyebrow">A heads-up goes a long way</p><h1 className="panel-title">On the road.</h1><p className="text-xs text-muted-foreground mt-3 mb-6">{activeReports.length} active community reports</p>{!connected?<div className="empty-state"><Shield/><h2>Your community is on its way</h2><p>Shared reports are loading.</p></div>:activeReports.length?activeReports.map(r=>{const Icon=categoryIcons[r.category];return <Button key={r.id} className="search-result" variant="ghost" onClick={()=>{setPickedReport(r);control('focus',{name:r.placeName,detail:r.category,lat:r.lat,lon:r.lon});}}><Icon className="text-warning"/><span><strong>{r.category}</strong><span className="block text-muted-foreground text-[10px] mt-1">{r.placeName}</span></span><ChevronRight className="ml-auto"/></Button>;}):<div className="empty-state"><CircleCheck/><h2>No reports nearby</h2><p>Be the first to share a heads-up.</p></div>}<Button className="full-action mt-5" onClick={()=>setDialog('report')}><Plus/>Report something</Button></>:<AccountPanel mode={mode} onPick={pick} preferences={preferences} onPreferences={setPreferences}/>}

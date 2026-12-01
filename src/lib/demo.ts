@@ -32,6 +32,12 @@ const demoCoordinates: [number, number][] = [
   [-73.956, 40.783],
 ];
 
+const coordinateAt = (index: number): [number, number] => {
+  const coordinate = demoCoordinates[index];
+  if (!coordinate) throw new Error('The demo route is incomplete.');
+  return coordinate;
+};
+
 const routeDistance = (coordinates: [number, number][]) =>
   coordinates.slice(1).reduce((total, point, index) => {
     const previous = coordinates[index];
@@ -44,10 +50,10 @@ export const DEMO_ROUTE: DrivingRoute = {
   geometry: { coordinates: demoCoordinates },
   legs: [{
     steps: [
-      { distance: 0, name: 'Central Park South', maneuver: { type: 'depart', modifier: 'north', location: demoCoordinates[0] } },
-      { distance: 2500, name: '86th Street', maneuver: { type: 'turn', modifier: 'right', location: demoCoordinates[6] } },
-      { distance: 900, name: 'Fifth Avenue', maneuver: { type: 'turn', modifier: 'right', location: demoCoordinates[9] } },
-      { distance: 900, name: 'Central Park Reservoir', maneuver: { type: 'arrive', location: demoCoordinates[12] } },
+      { distance: 0, name: 'Central Park South', maneuver: { type: 'depart', modifier: 'north', location: coordinateAt(0) } },
+      { distance: 2500, name: '86th Street', maneuver: { type: 'turn', modifier: 'right', location: coordinateAt(6) } },
+      { distance: 900, name: 'Fifth Avenue', maneuver: { type: 'turn', modifier: 'right', location: coordinateAt(9) } },
+      { distance: 900, name: 'Central Park Reservoir', maneuver: { type: 'arrive', location: coordinateAt(12) } },
     ],
   }],
 };

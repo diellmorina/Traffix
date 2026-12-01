@@ -13,6 +13,7 @@ export function SpeedPanel({ reports, metric, active, simulation = null }: { rep
   const [warning, setWarning] = useState<string | null>(null);
   const alerted = useRef(new Set<string>());
   const reportsRef = useRef(reports);
+  const isSimulating = simulation !== null;
   reportsRef.current = reports;
   const updateAlerts = useCallback((lat: number, lon: number) => {
     const near = reportsRef.current.filter(report =>
@@ -35,7 +36,7 @@ export function SpeedPanel({ reports, metric, active, simulation = null }: { rep
   }, [active]);
 
   useEffect(() => {
-    if (!active || simulation || !('geolocation' in navigator)) return;
+    if (!active || isSimulating || !('geolocation' in navigator)) return;
     const id = navigator.geolocation.watchPosition(pos => {
       setSpeed(pos.coords.speed ?? 0);
       updateAlerts(pos.coords.latitude, pos.coords.longitude);
@@ -43,13 +44,13 @@ export function SpeedPanel({ reports, metric, active, simulation = null }: { rep
       setSpeed(null);
     }, { enableHighAccuracy: true, maximumAge: 1000 });
     return () => navigator.geolocation.clearWatch(id);
-  }, [active, Boolean(simulation), updateAlerts]);
+  }, [active, isSimulating, updateAlerts]);
 
   useEffect(() => {
     if (!active || !simulation) return;
     setSpeed(simulation.speedMps);
     updateAlerts(simulation.lat, simulation.lon);
-  }, [active, simulation?.lat, simulation?.lon, simulation?.speedMps, updateAlerts]);
+  }, [active, simulation, updateAlerts]);
 
   if (!active) return null;
   const value = speed === null ? '--' : Math.round(speed * (metric ? 3.6 : 2.23694));

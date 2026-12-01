@@ -11,15 +11,15 @@ export function enableHazardAudio() {
 }
 
 export function playHazardChime() {
-  if (!audioContext || audioContext.state !== 'running') return;
+  const context = audioContext;
+  if (!context || context.state !== 'running') return;
   try {
-    const gain = audioContext.createGain();
-    gain.gain.setValueAtTime(0.16, audioContext.currentTime);
-    gain.connect(audioContext.destination);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0.16, context.currentTime);
+    gain.connect(context.destination);
     [880, 660].forEach((frequency, index) => {
-      const oscillator = audioContext?.createOscillator();
-      if (!oscillator) return;
-      const start = audioContext.currentTime + index * 0.2;
+      const oscillator = context.createOscillator();
+      const start = context.currentTime + index * 0.2;
       oscillator.type = 'sine';
       oscillator.frequency.setValueAtTime(frequency, start);
       oscillator.connect(gain);
