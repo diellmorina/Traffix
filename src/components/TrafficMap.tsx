@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Map as LeafletMap, LayerGroup } from 'leaflet';
+import type { Map as LeafletMap, LayerGroup, Marker } from 'leaflet';
 import { type Place, type DrivingRoute } from '@/lib/navigation';
 import type { TrafficReport } from '@/lib/reports';
 
 export type MapCommand = { action: 'in' | 'out' | 'locate' | 'focus'; place?: Place; id: number };
-export default function TrafficMap({ command, route, selectedPlace, userLocation, reports, onReportPick, onPick, onLocation, onError }: { command: MapCommand | null; route: DrivingRoute | null; selectedPlace: Place | null; userLocation: Place|null; reports:TrafficReport[];onReportPick:(report:TrafficReport)=>void; onPick: (place: Place) => void; onLocation: (place: Place) => void; onError: (message: string) => void }) {
+export default function TrafficMap({ command, route, selectedPlace, userLocation, vehicleLocation, reports, onReportPick, onPick, onLocation, onError }: { command: MapCommand | null; route: DrivingRoute | null; selectedPlace: Place | null; userLocation: Place|null; vehicleLocation: Place|null; reports:TrafficReport[];onReportPick:(report:TrafficReport)=>void; onPick: (place: Place) => void; onLocation: (place: Place) => void; onError: (message: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const routeLayer = useRef<LayerGroup | null>(null);
   const locationLayer = useRef<LayerGroup|null>(null);
   const reportsLayer = useRef<LayerGroup|null>(null);
+  const vehicleMarker = useRef<Marker|null>(null);
+  const lastVehiclePan = useRef(0);
   const [ready,setReady] = useState(false);
   const callbacks = useRef({ onPick, onLocation, onError, onReportPick });
   callbacks.current = { onPick, onLocation, onError, onReportPick };
@@ -29,7 +31,7 @@ export default function TrafficMap({ command, route, selectedPlace, userLocation
       resize = new ResizeObserver(() => instance.invalidateSize());
       resize.observe(container.current);
     });
-    return () => { cancelled = true; resize?.disconnect(); map.current?.remove(); map.current = null; };
+    return () => { cancelled = true; resize?.disconnect(); map.current?.remove(); map.current = null; vehicleMarker.current = null; };
   }, []);
   useEffect(() => {
     const instance = map.current;
@@ -71,6 +73,30 @@ export default function TrafficMap({ command, route, selectedPlace, userLocation
       }
     });
   }, [route, selectedPlace,ready]);
+  useEffect(() => {
+    void import('leaflet').then(L => {
+      const instance = map.current;
+      if (!instance) return;
+      if (!vehicleLocation) {
+        vehicleMarker.current?.remove();
+        vehicleMarker.current = null;
+        return;
+      }
+      const position: [number, number] = [vehicleLocation.lat, vehicleLocation.lon];
+      if (!vehicleMarker.current) {
+        vehicleMarker.current = L.marker(position, {
+          icon: L.divIcon({ className: '', html: '<div class="demo-vehicle-marker"><span></span></div>', iconSize: [32, 32], iconAnchor: [16, 16] }),
+          zIndexOffset: 1000,
+        }).addTo(instance);
+      } else {
+        vehicleMarker.current.setLatLng(position);
+      }
+      if (Date.now() - lastVehiclePan.current >= 800) {
+        lastVehiclePan.current = Date.now();
+        instance.panTo(position, { animate: true, duration: 0.7 });
+      }
+    });
+  }, [vehicleLocation, ready]);
   useEffect(()=>{
     void import('leaflet').then(L=>{
       const layer=reportsLayer.current;
