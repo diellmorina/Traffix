@@ -10,6 +10,7 @@ import { AccountPanel, type Preferences } from './AccountPanel';
 import { formatDistance, formatDuration, getDrivingRoutes, searchPlaces, stepLabel, type DrivingRoute, type Place } from '@/lib/navigation';
 import { confirmReport, watchConfirmations, reportCategories, submitReport, watchReports, type ReportCategory, type TrafficReport } from '@/lib/reports';
 import { supabase } from '@/integrations/supabase/client';
+import { distanceMeters } from '@/lib/speed';
 import type { MapCommand } from './TrafficMap';
 import { SpeedPanel } from './SpeedPanel';
 const TrafficMap = lazy(()=>import('./TrafficMap'));
@@ -91,15 +92,37 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   const route=routes[selectedRoute]||null;
   const driveSteps=route?route.legs.flatMap(leg=>leg.steps):[];
   const currentStep=driveStep!==null?driveSteps[driveStep]:undefined;
+  const announced=useRef(new Set<string>());
+  const speak=useCallback((text:string)=>{try{if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}catch{/* voice unavailable */}},[]);
   useEffect(()=>{
     if(driveStep===null||!currentStep)return;
     const loc=currentStep.maneuver.location;
     if(loc)setCommand({action:'focus',place:{name:stepLabel(currentStep),detail:'',lat:loc[1],lon:loc[0]},id:Date.now()});
-    try{if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(`${stepLabel(currentStep)}, ${formatDistance(currentStep.distance,preferences.metric)}`));}}catch{/* voice unavailable */}
-    if(driveStep>=driveSteps.length-1)return;
-    const t=setTimeout(()=>setDriveStep(driveStep+1),5000);
-    return()=>clearTimeout(t);
+    if(driveStep===0&&!announced.current.has('start')){announced.current.add('start');speak(stepLabel(currentStep));}
   },[driveStep,route]);
+  useEffect(()=>{
+    if(driveStep===null){announced.current.clear();return;}
+    if(!('geolocation' in navigator)){toast.error('GPS is not available on this device.');return;}
+    const id=navigator.geolocation.watchPosition(pos=>{
+      const {latitude,longitude}=pos.coords;
+      setDriveStep(cur=>{
+        if(cur===null)return cur;
+        const next=driveSteps[cur+1];
+        const nloc=next?.maneuver.location;
+        if(!next||!nloc)return cur;
+        const d=distanceMeters(latitude,longitude,nloc[1],nloc[0]);
+        const arrive=next.maneuver.type==='arrive';
+        if(d<35){
+          if(arrive){speak('You have arrived at your destination');toast.success('You have arrived!');return null;}
+          return cur+1;
+        }
+        const key=`${cur+1}`;
+        if(d<200&&!announced.current.has(key)){announced.current.add(key);speak(`In ${Math.round(d/10)*10} meters, ${stepLabel(next)}`);}
+        return cur;
+      });
+    },()=>toast.error('Allow location access so TRAFFIX can guide you.'),{enableHighAccuracy:true,maximumAge:1000});
+    return()=>navigator.geolocation.clearWatch(id);
+  },[driveStep===null,route]);
   function control(action:MapCommand['action'],place?:Place) { setCommand({action,...(place?{place}:{}),id:Date.now()}); }
   function pick(place:Place) {
     if(searchTarget==='start'&&results!==null){startManuallyEdited.current=true;setStart(place);updateStartText(place.name);}else{setEnd(place);setEndText(place.name);}
