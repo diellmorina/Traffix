@@ -95,6 +95,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
     if(driveStep===null||!currentStep)return;
     const loc=currentStep.maneuver.location;
     if(loc)setCommand({action:'focus',place:{name:stepLabel(currentStep),detail:'',lat:loc[1],lon:loc[0]},id:Date.now()});
+    try{if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(`${stepLabel(currentStep)}, ${formatDistance(currentStep.distance,preferences.metric)}`));}}catch{/* voice unavailable */}
     if(driveStep>=driveSteps.length-1)return;
     const t=setTimeout(()=>setDriveStep(driveStep+1),5000);
     return()=>clearTimeout(t);
