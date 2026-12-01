@@ -3,3 +3,4 @@
 - [x] Desktop and mobile map interface, original branding, navigation panels.
 - [x] Lovable Cloud accounts, profiles, saved places, settings, password recovery.
 - [x] Shared reports, confirmations, expiration, live updates.
+- [x] Remove manual next-step control and automatically reroute off-route drivers.

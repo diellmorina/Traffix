@@ -10,7 +10,7 @@ import { AccountPanel, type Preferences } from './AccountPanel';
 import { formatDistance, formatDuration, getDrivingRoutes, searchPlaces, stepLabel, type DrivingRoute, type Place } from '@/lib/navigation';
 import { confirmReport, watchConfirmations, reportCategories, submitReport, watchReports, type ReportCategory, type TrafficReport } from '@/lib/reports';
 import { supabase } from '@/integrations/supabase/client';
-import { distanceMeters } from '@/lib/speed';
+import { distanceMeters, isOffRoute } from '@/lib/speed';
 import type { MapCommand } from './TrafficMap';
 import { SpeedPanel } from './SpeedPanel';
 const TrafficMap = lazy(()=>import('./TrafficMap'));
@@ -30,6 +30,10 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   const [routes,setRoutes] = useState<DrivingRoute[]>([]); const [selectedRoute,setSelectedRoute] = useState(0);
   const [navigating,setNavigating] = useState(false);
   const [driveStep,setDriveStep] = useState<number|null>(null);
+  const [rerouting,setRerouting] = useState(false);
+  const driveStepRef = useRef(driveStep);
+  driveStepRef.current = driveStep;
+  const lastReroute = useRef(0);
   const [installPrompt,setInstallPrompt] = useState<{prompt:()=>Promise<void>}|null>(null);
   const [installHelp,setInstallHelp] = useState(false);
   const [installed,setInstalled] = useState(false);
@@ -103,26 +107,42 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   useEffect(()=>{
     if(driveStep===null){announced.current.clear();return;}
     if(!('geolocation' in navigator)){toast.error('GPS is not available on this device.');return;}
+    let active=true, pending=false, offRouteFixes=0;
     const id=navigator.geolocation.watchPosition(pos=>{
-      const {latitude,longitude}=pos.coords;
-      setDriveStep(cur=>{
-        if(cur===null)return cur;
+      const {latitude,longitude,accuracy}=pos.coords;
+      const cur=driveStepRef.current;
+      if(!active||cur===null||!route||!end)return;
+      setUserLocation({name:'Current Location',detail:'Current location',lat:latitude,lon:longitude});
+      if(accuracy>50)return;
+      if(distanceMeters(latitude,longitude,end.lat,end.lon)<35){
+        driveStepRef.current=null;
+        setDriveStep(null);
+        speak('You have arrived at your destination');toast.success('You have arrived!');return;
+      }
+      offRouteFixes=isOffRoute(latitude,longitude,accuracy,route.geometry.coordinates)?offRouteFixes+1:0;
+      if(offRouteFixes>=2&&!pending&&Date.now()-lastReroute.current>=15000){
+        pending=true;lastReroute.current=Date.now();setRerouting(true);
+        speak('Recalculating directions');
+        void getDrivingRoutes({name:'Current Location',detail:'Current location',lat:latitude,lon:longitude},end).then(updated=>{
+          if(!active||driveStepRef.current===null)return;
+          announced.current.clear();
+          setRoutes(updated);setSelectedRoute(0);setDriveStep(0);
+        }).catch(()=>{if(active)toast.error('Could not recalculate directions. We’ll retry when GPS updates.');})
+          .finally(()=>{pending=false;if(active)setRerouting(false);});
+      }
+      if(pending||offRouteFixes>0)return;
         const next=driveSteps[cur+1];
         const nloc=next?.maneuver.location;
-        if(!next||!nloc)return cur;
+        if(!next||!nloc)return;
         const d=distanceMeters(latitude,longitude,nloc[1],nloc[0]);
-        const arrive=next.maneuver.type==='arrive';
         if(d<35){
-          if(arrive){speak('You have arrived at your destination');toast.success('You have arrived!');return null;}
-          return cur+1;
+          driveStepRef.current=cur+1;setDriveStep(cur+1);return;
         }
         const key=`${cur+1}`;
         if(d<200&&!announced.current.has(key)){announced.current.add(key);speak(`In ${Math.round(d/10)*10} meters, ${stepLabel(next)}`);}
-        return cur;
-      });
     },()=>toast.error('Allow location access so TRAFFIX can guide you.'),{enableHighAccuracy:true,maximumAge:1000});
-    return()=>navigator.geolocation.clearWatch(id);
-  },[driveStep===null,route]);
+    return()=>{active=false;navigator.geolocation.clearWatch(id);setRerouting(false);};
+  },[driveStep===null,route,end,speak]);
   function control(action:MapCommand['action'],place?:Place) { setCommand({action,...(place?{place}:{}),id:Date.now()}); }
   function pick(place:Place) {
     if(searchTarget==='start'&&results!==null){startManuallyEdited.current=true;setStart(place);updateStartText(place.name);}else{setEnd(place);setEndText(place.name);}
@@ -166,7 +186,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   </>:mode==='reports'?<><p className="eyebrow">A heads-up goes a long way</p><h1 className="panel-title">On the road.</h1><p className="text-xs text-muted-foreground mt-3 mb-6">{activeReports.length} active community reports</p>{!connected?<div className="empty-state"><Shield/><h2>Your community is on its way</h2><p>Shared reports are loading.</p></div>:activeReports.length?activeReports.map(r=>{const Icon=categoryIcons[r.category];return <Button key={r.id} className="search-result" variant="ghost" onClick={()=>{setPickedReport(r);control('focus',{name:r.placeName,detail:r.category,lat:r.lat,lon:r.lon});}}><Icon className="text-warning"/><span><strong>{r.category}</strong><span className="block text-muted-foreground text-[10px] mt-1">{r.placeName}</span></span><ChevronRight className="ml-auto"/></Button>;}):<div className="empty-state"><CircleCheck/><h2>No reports nearby</h2><p>Be the first to share a heads-up.</p></div>}<Button className="full-action mt-5" onClick={()=>setDialog('report')}><Plus/>Report something</Button></>:<AccountPanel mode={mode} onPick={pick} preferences={preferences} onPreferences={setPreferences}/>}
   </div><footer className="sidebar-footer"><span className="flex items-center gap-2"><Globe2 className="size-3.5"/>Find your way, together.</span><Button aria-label="About TRAFFIX" title="About TRAFFIX" size="icon" variant="ghost" className="size-6" onClick={()=>setDialog('help')}><HelpCircle/></Button></footer></aside>
   <main className="map-area"><SpeedPanel reports={activeReports} metric={preferences.metric} active={driveStep!==null}/><ClientOnly fallback={<div className="map-loading"><Map size={30}/><span>Finding your way…</span></div>}><Suspense fallback={<div className="map-loading"><Map size={30}/><span>Loading map…</span></div>}><TrafficMap command={command} route={route} selectedPlace={end} userLocation={userLocation} reports={showReports?activeReports:[]} onReportPick={setPickedReport} onPick={pick} onLocation={place=>{acceptCurrentLocation(place,true);toast.success('Starting point set to your current location.');}} onError={message=>toast.error(message)}/></Suspense></ClientOnly>
-  {currentStep&&driveStep!==null&&<div className="drive-banner" role="status"><ArrowUpRight className="size-7 shrink-0"/><div className="flex-1 min-w-0"><strong className="block text-sm">{stepLabel(currentStep)}</strong><small className="opacity-80">Step {driveStep+1} of {driveSteps.length} · {formatDistance(currentStep.distance,preferences.metric)}</small></div><Button size="sm" variant="secondary" disabled={driveStep>=driveSteps.length-1} onClick={()=>setDriveStep(driveStep+1)}>Next</Button><Button size="icon" variant="secondary" aria-label="End drive" onClick={()=>setDriveStep(null)}><X/></Button></div>}
+  {currentStep&&driveStep!==null&&<div className="drive-banner" role="status"><ArrowUpRight className="size-7 shrink-0"/><div className="flex-1 min-w-0"><strong className="block text-sm">{rerouting?'Recalculating directions…':stepLabel(currentStep)}</strong><small className="opacity-80">Step {driveStep+1} of {driveSteps.length} · {formatDistance(currentStep.distance,preferences.metric)}</small></div><Button size="icon" variant="secondary" aria-label="End drive" onClick={()=>setDriveStep(null)}><X/></Button></div>}
   <form className="map-search" onSubmit={e=>{e.preventDefault();void search(searchText);}}><Search className="size-4 shrink-0 text-muted-foreground"/><input aria-label="Search the map" placeholder="Search the map" value={searchText} onChange={e=>setSearchText(e.target.value)}/><Button type="submit" aria-label="Search places" variant="ghost" size="icon" className="size-7" disabled={searchBusy}><ArrowRight/></Button></form><div className="map-status"><span className="status-dot"/>{connected?'Community connected':'Explore nearby'}</div>
   <div className="map-controls"><Button className="map-control" variant="outline" size="icon" title="Show community reports" aria-label="Toggle community reports" aria-pressed={showReports} onClick={()=>setShowReports(!showReports)}><Layers className={showReports?'text-primary':''}/></Button><Button className="map-control" variant="outline" size="icon" title="Use my current location" aria-label="Use my current location" onClick={()=>control('locate')}><LocateFixed/></Button><div className="zoom-controls"><Button className="map-control" variant="ghost" size="icon" title="Zoom in" aria-label="Zoom in" onClick={()=>control('in')}><Plus/></Button><Button className="map-control" variant="ghost" size="icon" title="Zoom out" aria-label="Zoom out" onClick={()=>control('out')}><Minus/></Button></div></div>
   <div className="map-bottom-label"><MapPin className="size-4 text-primary"/><span><strong className="block">{end?end.name:userLocation?.name||'Choose a destination'}</strong><span className="text-muted-foreground text-[10px]">{end?'Destination selected':userLocation?'Current location':'Search for a place or use your location'}</span></span></div>{!installed&&<Button className="install-button" variant="outline" onClick={()=>void install()}><Download/>Add to home screen</Button>}<Button className="report-button" onClick={()=>{setCategory(null);setDialog('report');}}><Plus/>Report</Button></main></div>
