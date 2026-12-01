@@ -3,33 +3,33 @@ import type { TrafficReport } from './reports';
 import { distanceMeters } from './speed';
 
 export const DEMO_START: Place = {
-  name: 'Central Park South',
-  detail: 'Manhattan, New York',
-  lat: 40.7681,
+  name: 'Columbus Circle',
+  detail: 'Central Park South, Manhattan, New York',
+  lat: 40.768416,
   lon: -73.9819,
 };
 
 export const DEMO_DESTINATION: Place = {
-  name: 'Central Park Reservoir',
+  name: 'East 90th Street',
   detail: 'Manhattan, New York',
-  lat: 40.783,
-  lon: -73.956,
+  lat: 40.783013,
+  lon: -73.95599,
 };
 
 const demoCoordinates: [number, number][] = [
-  [-73.9819, 40.7681],
-  [-73.9808, 40.772],
-  [-73.9792, 40.776],
-  [-73.9772, 40.7805],
-  [-73.9748, 40.785],
-  [-73.9725, 40.789],
-  [-73.9705, 40.791],
-  [-73.967, 40.7912],
-  [-73.9635, 40.791],
-  [-73.96, 40.7907],
-  [-73.958, 40.789],
-  [-73.9568, 40.786],
-  [-73.956, 40.783],
+  [-73.9819, 40.768416],
+  [-73.982226, 40.768329],
+  [-73.982378, 40.768138],
+  [-73.982343, 40.767893],
+  [-73.982145, 40.767728],
+  [-73.981882, 40.767675],
+  [-73.981325, 40.767764],
+  [-73.980785, 40.767599],
+  [-73.973825, 40.764665],
+  [-73.973499, 40.764475],
+  [-73.971422, 40.763587],
+  [-73.956948, 40.783413],
+  [-73.95599, 40.783013],
 ];
 
 const coordinateAt = (index: number): [number, number] => {
@@ -50,18 +50,18 @@ export const DEMO_ROUTE: DrivingRoute = {
   geometry: { coordinates: demoCoordinates },
   legs: [{
     steps: [
-      { distance: 0, name: 'Central Park South', maneuver: { type: 'depart', modifier: 'north', location: coordinateAt(0) } },
-      { distance: 2500, name: '86th Street', maneuver: { type: 'turn', modifier: 'right', location: coordinateAt(6) } },
-      { distance: 900, name: 'Fifth Avenue', maneuver: { type: 'turn', modifier: 'right', location: coordinateAt(9) } },
-      { distance: 900, name: 'Central Park Reservoir', maneuver: { type: 'arrive', location: coordinateAt(12) } },
+      { distance: 1137, name: 'Columbus Circle', maneuver: { type: 'depart', modifier: 'left', location: coordinateAt(0) } },
+      { distance: 2518, name: 'Madison Avenue', maneuver: { type: 'turn', modifier: 'left', location: coordinateAt(10) } },
+      { distance: 92, name: 'East 90th Street', maneuver: { type: 'turn', modifier: 'right', location: coordinateAt(11) } },
+      { distance: 0, name: 'East 90th Street', maneuver: { type: 'arrive', location: coordinateAt(12) } },
     ],
   }],
 };
 
 export const DEMO_REPORTS: TrafficReport[] = [
-  { id: 'demo-police', category: 'Police', lat: 40.7907, lon: -73.971, placeName: 'West Drive', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
-  { id: 'demo-camera', category: 'Speed camera', lat: 40.7907, lon: -73.9585, placeName: 'East 86th Street', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
-  { id: 'demo-accident', category: 'Accident', lat: 40.785, lon: -73.9565, placeName: 'Reservoir approach', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
+  { id: 'demo-police', category: 'Police', lat: 40.764475, lon: -73.973499, placeName: 'East 59th Street', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
+  { id: 'demo-camera', category: 'Speed camera', lat: 40.7735, lon: -73.9642, placeName: 'Madison Avenue', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
+  { id: 'demo-accident', category: 'Accident', lat: 40.7824, lon: -73.9577, placeName: 'East 90th Street', userId: 'demo', createdAt: 0, expiresAt: Number.MAX_SAFE_INTEGER },
 ];
 
 export function pointAlongRoute(coordinates: [number, number][], distance: number): [number, number] {
