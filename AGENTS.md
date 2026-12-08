@@ -37,3 +37,5 @@ use the editor.
 - Private profiles, saved_places and recent_searches are owner-scoped by RLS; public reports are immutable with a per-user confirmations table (composite key prevents duplicates) and realtime refresh.
 - Fetch public geocoding on explicit search submission and use OSRM for actual driving routes; do not portray its durations as live-traffic estimates.
 - During a drive, use accurate GPS fixes and point-to-segment route distance for rerouting; require consecutive off-route fixes, throttle requests, and discard stale responses to avoid GPS-jitter and stopped-drive updates.
+
+- Keep the browser showcase at `/` and installed-app entry at `/navigation`; detect standalone launches after hydration to support older installed icons without SSR browser access.
