@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from './ui/dial
 import { Brand } from './Brand';
 import { useAuth } from './AuthProvider';
 import { AccountPanel, type Preferences } from './AccountPanel';
-import { formatDistance, formatDuration, getDrivingRoutes, searchPlaces, stepLabel, type DrivingRoute, type Place } from '@/lib/navigation';
+import { formatDistance, formatDuration, getDrivingRoutes, searchPlaces, stepLabel, stepLabelSq, type DrivingRoute, type Place } from '@/lib/navigation';
 import { confirmReport, watchConfirmations, reportCategories, submitReport, watchReports, type ReportCategory, type TrafficReport } from '@/lib/reports';
 import { supabase } from '@/integrations/supabase/client';
 import { distanceMeters, isOffRoute } from '@/lib/speed';
@@ -133,12 +133,12 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
   const currentStep=driveStep!==null?driveSteps[driveStep]:undefined;
   const hasActiveDrive=driveStep!==null;
   const announced=useRef(new Set<string>());
-  const speak=useCallback((text:string)=>{try{if('speechSynthesis' in window){window.speechSynthesis.cancel();window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));}}catch{/* voice unavailable */}},[]);
+  const speak=useCallback((text:string)=>{try{if(!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const voice=window.speechSynthesis.getVoices().find(v=>v.lang.toLowerCase().startsWith('sq'));if(voice){const u=new SpeechSynthesisUtterance(text);u.voice=voice;u.lang=voice.lang;window.speechSynthesis.speak(u);return;}const audio=new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&tl=sq&client=tw-ob&q=${encodeURIComponent(text)}`);void audio.play().catch(()=>{const u=new SpeechSynthesisUtterance(text);u.lang='sq-AL';window.speechSynthesis.speak(u);});}catch{/* voice unavailable */}},[]);
   useEffect(()=>{
     if(driveStep===null||!currentStep)return;
     const loc=currentStep.maneuver.location;
     if(loc)setCommand({action:'focus',place:{name:stepLabel(currentStep),detail:'',lat:loc[1],lon:loc[0]},id:Date.now()});
-    if(driveStep===0&&!announced.current.has('start')){announced.current.add('start');speak(stepLabel(currentStep));}
+    if(driveStep===0&&!announced.current.has('start')){announced.current.add('start');speak(stepLabelSq(currentStep));}
   },[driveStep,currentStep,route,speak]);
   function startDemo() {
     enableHazardAudio();
@@ -186,12 +186,12 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
       if(distanceMeters(latitude,longitude,end.lat,end.lon)<35){
         driveStepRef.current=null;
         setDriveStep(null);
-        speak('You have arrived at your destination');toast.success('You have arrived!');return;
+        speak('Mbërritët në destinacion');toast.success('You have arrived!');return;
       }
       offRouteFixes=isOffRoute(latitude,longitude,accuracy,route.geometry.coordinates)?offRouteFixes+1:0;
       if(offRouteFixes>=2&&!pending&&Date.now()-lastReroute.current>=15000){
         pending=true;lastReroute.current=Date.now();setRerouting(true);
-        speak('Recalculating directions');
+        speak('Po rillogaritet rruga');
         void getDrivingRoutes({name:'Current Location',detail:'Current location',lat:latitude,lon:longitude},end).then(updated=>{
           if(!active||driveStepRef.current===null)return;
           announced.current.clear();
@@ -208,7 +208,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
           driveStepRef.current=cur+1;setDriveStep(cur+1);return;
         }
         const key=`${cur+1}`;
-        if(d<200&&!announced.current.has(key)){announced.current.add(key);speak(`In ${Math.round(d/10)*10} meters, ${stepLabel(next)}`);}
+        if(d<200&&!announced.current.has(key)){announced.current.add(key);speak(`Pas ${Math.round(d/10)*10} metrash, ${stepLabelSq(next)}`);}
     },()=>toast.error('Allow location access so TRAFFIX can guide you.'),{enableHighAccuracy:true,maximumAge:1000});
     return()=>{active=false;navigator.geolocation.clearWatch(id);setRerouting(false);};
   },[hasActiveDrive,route,end,speak,demoMode,driveSteps]);
@@ -237,7 +237,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
         const key=`${current+1}`;
         if(remaining<200&&!demoAnnounced.current.has(key)){
           demoAnnounced.current.add(key);
-          speak(`In ${Math.max(10,Math.round(remaining/10)*10)} meters, ${stepLabel(next)}`);
+          speak(`Pas ${Math.max(10,Math.round(remaining/10)*10)} metrash, ${stepLabelSq(next)}`);
         }
         if(remaining<35){demoStep.current=current+1;driveStepRef.current=current+1;setDriveStep(current+1);}
       }
@@ -249,7 +249,7 @@ export function TrafficApp({ mode='map' }: { mode?:Mode }) {
         setDemoLocation(null);
         driveStepRef.current=null;
         setDriveStep(null);
-        speak('You have arrived at your destination');
+        speak('Mbërritët në destinacion');
         toast.success('You have arrived!');
       }
     },250);

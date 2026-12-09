@@ -52,3 +52,14 @@ export async function searchPlaces(query: string): Promise<Place[]> {
   if (all.length === 0 && words.length > 1) all = await nominatim(words.slice(0, -1).join(' ')).catch(() => []);
   return rankPlaces(q, all).slice(0, 8);
 }
+
+const SQ_DIR: Record<string, string> = { left: 'majtas', right: 'djathtas', 'slight left': 'lehtë majtas', 'slight right': 'lehtë djathtas', 'sharp left': 'fort majtas', 'sharp right': 'fort djathtas', straight: 'drejt', uturn: 'kthehu prapa' };
+/** Albanian spoken instruction for a route step. */
+export function stepLabelSq(step: RouteStep) {
+  const road = step.name ? ` në ${step.name}` : '';
+  const dir = SQ_DIR[step.maneuver.modifier || 'straight'] || 'drejt';
+  if (step.maneuver.type === 'arrive') return 'Mbërritët në destinacion';
+  if (step.maneuver.type === 'depart') return `Nisuni ${dir}${road}`;
+  if (step.maneuver.type.includes('roundabout') || step.maneuver.type === 'rotary') return `Në rrethrrotullim, dilni${road}`;
+  return `${step.maneuver.type === 'turn' ? 'Kthehuni' : 'Vazhdoni'} ${dir}${road}`;
+}
