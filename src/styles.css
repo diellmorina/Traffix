@@ -79,6 +79,7 @@
 }
 
 :root {
+  --brand-blue: oklch(0.57 0.23 263);
   --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.25 0.026 257);
@@ -170,6 +171,7 @@
 .traffix-shell { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
 .app-header { height: 78px; flex-shrink: 0; display:flex; align-items:center; justify-content:space-between; padding:0 30px; border-bottom:1px solid var(--border); z-index:20; background:var(--background); }
 .brand { display:flex; align-items:center; gap:10px; font-weight:850; font-size:25px; }
+.brand-x { color:var(--brand-blue); }
 .brand-mark { width:38px; height:38px; color:var(--primary); }
 .app-body { display:flex; flex:1; min-height:0; }
 .drive-sidebar { width:360px; flex-shrink:0; background:var(--background); border-right:1px solid var(--border); display:flex; flex-direction:column; z-index:15; }

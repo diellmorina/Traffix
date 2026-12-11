@@ -30,6 +30,7 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project architecture
+- Render logo wordmarks through Brand so the vivid-blue X stays consistent across all pages.
 - On Vercel, proxy `/__l5e/assets-v1/*` to the published Lovable origin so CDN asset pointers work outside Lovable hosting.
 - Use TanStack content routes with shared TrafficApp map UI; contextual route planning stays in the map panel to retain route state.
 - Dynamically import Leaflet only behind ClientOnly; keep navigation data in browser-safe modules so SSR never evaluates Leaflet.
