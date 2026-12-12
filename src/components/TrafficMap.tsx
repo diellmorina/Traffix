@@ -4,7 +4,7 @@ import { type Place, type DrivingRoute } from '@/lib/navigation';
 import type { TrafficReport } from '@/lib/reports';
 
 export type MapCommand = { action: 'in' | 'out' | 'locate' | 'focus'; place?: Place; id: number };
-export default function TrafficMap({ command, route, selectedPlace, userLocation, vehicleLocation, reports, onReportPick, onPick, onLocation, onError }: { command: MapCommand | null; route: DrivingRoute | null; selectedPlace: Place | null; userLocation: Place|null; vehicleLocation: Place|null; reports:TrafficReport[];onReportPick:(report:TrafficReport)=>void; onPick: (place: Place) => void; onLocation: (place: Place) => void; onError: (message: string) => void }) {
+export default function TrafficMap({ command, route, selectedPlace, userLocation, vehicleLocation, followLocation, reports, onReportPick, onPick, onLocation, onError }: { command: MapCommand | null; route: DrivingRoute | null; selectedPlace: Place | null; userLocation: Place|null; vehicleLocation: Place|null; followLocation:boolean; reports:TrafficReport[];onReportPick:(report:TrafficReport)=>void; onPick: (place: Place) => void; onLocation: (place: Place) => void; onError: (message: string) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<LeafletMap | null>(null);
   const routeLayer = useRef<LayerGroup | null>(null);
@@ -12,6 +12,7 @@ export default function TrafficMap({ command, route, selectedPlace, userLocation
   const reportsLayer = useRef<LayerGroup|null>(null);
   const vehicleMarker = useRef<Marker|null>(null);
   const lastVehiclePan = useRef(0);
+  const locatedInitially = useRef(false);
   const [ready,setReady] = useState(false);
   const callbacks = useRef({ onPick, onLocation, onError, onReportPick });
   callbacks.current = { onPick, onLocation, onError, onReportPick };
@@ -43,6 +44,7 @@ export default function TrafficMap({ command, route, selectedPlace, userLocation
       if (!navigator.geolocation) { callbacks.current.onError('Your browser does not support location access.'); return; }
       navigator.geolocation.getCurrentPosition(position => {
         const place: Place = { name:'Current Location', detail:'Current location', lat:position.coords.latitude, lon:position.coords.longitude };
+        instance.flyTo([place.lat,place.lon],15);
         callbacks.current.onLocation(place);
       }, () => callbacks.current.onError('Location access is unavailable. Allow location access or enter a starting address.'), { timeout:10000 });
     }
@@ -55,9 +57,12 @@ export default function TrafficMap({ command, route, selectedPlace, userLocation
       layer.clearLayers();
       if (!userLocation) return;
       L.marker([userLocation.lat,userLocation.lon], { icon:L.divIcon({ className:'', html:'<div class="user-pin"></div>', iconSize:[18,18] }) }).addTo(layer).bindTooltip('Current Location');
-      instance.flyTo([userLocation.lat,userLocation.lon], 15);
+      if(followLocation||!locatedInitially.current){
+        instance.flyTo([userLocation.lat,userLocation.lon], 15);
+        locatedInitially.current=true;
+      }
     });
-  }, [userLocation,ready]);
+  }, [userLocation,ready,followLocation]);
   useEffect(() => {
     void import('leaflet').then(L => {
       const instance = map.current;
